@@ -1,0 +1,107 @@
+# Local distributed stack: LB → API Gateway (×2) → Tracker API (×2) → Postgres + Redis
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: tc_tracker
+      POSTGRES_USER: tc_tracker
+      POSTGRES_PASSWORD: tc_tracker
+    ports:
+      - "5433:5432"
+    volumes:
+      - tc_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tc_tracker -d tc_tracker"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  tracker-api-1:
+    build:
+      context: .
+      dockerfile: services/tracker-api/Dockerfile
+    environment:
+      DATABASE_URL: jdbc:postgresql://postgres:5432/tc_tracker
+      DATABASE_USER: tc_tracker
+      DATABASE_PASSWORD: tc_tracker
+      REDIS_HOST: redis
+      SERVER_PORT: 8081
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  tracker-api-2:
+    build:
+      context: .
+      dockerfile: services/tracker-api/Dockerfile
+    environment:
+      DATABASE_URL: jdbc:postgresql://postgres:5432/tc_tracker
+      DATABASE_USER: tc_tracker
+      DATABASE_PASSWORD: tc_tracker
+      REDIS_HOST: redis
+      SERVER_PORT: 8081
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  gateway-1:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    environment:
+      TRACKER_API_URI: http://tracker-api-1:8081
+      REDIS_HOST: redis
+      SERVER_PORT: 8080
+    depends_on:
+      - tracker-api-1
+      - redis
+
+  gateway-2:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    environment:
+      TRACKER_API_URI: http://tracker-api-2:8081
+      REDIS_HOST: redis
+      SERVER_PORT: 8080
+    depends_on:
+      - tracker-api-2
+      - redis
+
+  load-balancer:
+    image: nginx:1.27-alpine
+    ports:
+      - "8090:80"
+    volumes:
+      - ./deploy/nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - gateway-1
+      - gateway-2
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE: http://localhost:8090
+    ports:
+      - "5173:80"
+    depends_on:
+      - load-balancer
+
+volumes:
+  tc_pg_data:

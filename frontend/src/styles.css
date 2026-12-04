@@ -1,0 +1,36 @@
+:root {
+  font-family: system-ui, sans-serif;
+  background: #0f1419;
+  color: #e7ecf1;
+}
+
+body {
+  margin: 0;
+}
+
+.app {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+.muted {
+  color: #9aa8b5;
+}
+
+.error {
+  color: #f87171;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+th,
+td {
+  border-bottom: 1px solid #2a3540;
+  padding: 0.5rem 0.65rem;
+  text-align: left;
+}

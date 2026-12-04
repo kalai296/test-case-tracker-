@@ -1,0 +1,60 @@
+# Test Case Tracker (product)
+
+Distributed **Test Case Tracker**: Java Spring Boot API, React frontend, PostgreSQL, Redis cache, API Gateway with rate limiting, and nginx load balancing.
+
+**Not** part of `consumerapps-test` — separate repository and deployment lifecycle.
+
+## Quick start
+
+```bash
+docker compose up --build
+```
+
+| URL | Service |
+|-----|---------|
+| http://localhost:5173 | Frontend |
+| http://localhost:8090/api/health | API via load balancer → gateway → tracker-api |
+
+## Modules
+
+| Path | Description |
+|------|-------------|
+| `services/tracker-api` | Spring Boot REST API, Flyway, JPA, Redis cache |
+| `gateway` | Spring Cloud Gateway + Redis rate limiter |
+| `frontend` | React SPA |
+| `deploy/nginx` | Load balancer config |
+| `docs/ARCHITECTURE.md` | System design |
+
+## Develop backend only
+
+```bash
+# Postgres on :5433, Redis on :6380 (or docker compose up postgres redis)
+export DATABASE_URL=jdbc:postgresql://localhost:5433/tc_tracker
+export DATABASE_USER=tc_tracker DATABASE_PASSWORD=tc_tracker
+export REDIS_HOST=localhost REDIS_PORT=6380
+mvn -pl services/tracker-api spring-boot:run
+```
+
+Gateway:
+
+```bash
+export TRACKER_API_URI=http://localhost:8081 REDIS_HOST=localhost REDIS_PORT=6380
+mvn -pl gateway spring-boot:run
+```
+
+## Frontend dev
+
+```bash
+cd frontend && npm install && VITE_API_BASE=http://localhost:8090 npm run dev
+```
+
+## API (initial)
+
+- `GET /api/health`
+- `GET /api/meta`
+- `GET /api/tracker/merged`
+- `POST /api/manual` — create manual row in a workbook
+
+## License
+
+Internal Swiggy QA tooling — adjust as per org policy.
