@@ -14,13 +14,32 @@ public record MergedTrackerResponse(
     public record ManualDto(
             String id,
             String module,
+            String story,
             String title,
-            String decision,
+            String preconditions,
+            String steps,
+            String expected,
             String priority,
+            String type,
+            String decision,
+            String owner,
+            String notes,
             String sourceWorkbook
     ) {}
 
-    public record AutomatedDto(String id, String name, String path, String sourceWorkbook) {}
+    public record AutomatedDto(
+            String id,
+            String name,
+            String framework,
+            String path,
+            String tag,
+            String level,
+            String lastResult,
+            String lastRunDate,
+            String owner,
+            String notes,
+            String sourceWorkbook
+    ) {}
 
     public record MappingDto(String autoId, String tcId, String checks, String sourceWorkbook) {}
 
