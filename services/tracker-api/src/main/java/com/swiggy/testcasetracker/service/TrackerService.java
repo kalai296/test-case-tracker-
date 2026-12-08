@@ -13,12 +13,15 @@ import com.swiggy.testcasetracker.web.MergedTrackerResponse.AutomatedDto;
 import com.swiggy.testcasetracker.web.MergedTrackerResponse.ManualDto;
 import com.swiggy.testcasetracker.web.MergedTrackerResponse.MappingDto;
 import com.swiggy.testcasetracker.web.MergedTrackerResponse.WorkbookCounts;
+import com.swiggy.testcasetracker.web.PagedRowsResponse;
 import com.swiggy.testcasetracker.web.TrackerPayload;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.Set;
@@ -396,5 +399,139 @@ public class TrackerService {
         ScopeResult r = applyScope(requireApp(app), feature);
         writeMerged(new TrackerPayload(r.manual(), r.automated(), r.mapping()));
         return r.removed();
+    }
+
+    // ------------------------------------------------------------- pagination
+
+    /** Filter and paginate rows for {@code GET /api/tracker/rows}. */
+    public PagedRowsResponse<?> paginateRows(
+            TrackerPayload source,
+            boolean singleWorkbook,
+            String tab,
+            String app,
+            String flow,
+            String q,
+            String lens,
+            int page,
+            int size) {
+        String safeTab = (tab == null || tab.isBlank()) ? "manual" : tab.trim().toLowerCase(Locale.ROOT);
+        String appFilter = (app == null || app.isBlank() || app.equalsIgnoreCase("all")) ? null : app.trim().toLowerCase(Locale.ROOT);
+        String flowFilter = (flow == null || flow.isBlank() || flow.equalsIgnoreCase("all")) ? null : Taxonomy.flowKey(flow);
+        String query = (q == null) ? "" : q.trim().toLowerCase(Locale.ROOT);
+        String statLens = (lens == null || lens.isBlank()) ? null : lens.trim().toLowerCase(Locale.ROOT);
+        int safeSize = Math.max(1, Math.min(size, 500));
+
+        Set<Key> mappedManualKeys = new HashSet<>();
+        for (MappingDto x : source.mapping()) {
+            mappedManualKeys.add(new Key(s(x.tcId()), s(x.sourceWorkbook())));
+        }
+
+        if ("automated".equals(safeTab)) {
+            Map<Key, ManualDto> manualByKey = new HashMap<>();
+            for (ManualDto m : source.manual()) manualByKey.putIfAbsent(new Key(s(m.id()), s(m.sourceWorkbook())), m);
+            Map<Key, ManualDto> autoToManual = new HashMap<>();
+            for (MappingDto x : source.mapping()) {
+                Key ak = new Key(s(x.autoId()), s(x.sourceWorkbook()));
+                if (autoToManual.containsKey(ak)) continue;
+                ManualDto m = manualByKey.get(new Key(s(x.tcId()), s(x.sourceWorkbook())));
+                if (m != null) autoToManual.put(ak, m);
+            }
+            List<AutomatedDto> filtered = new ArrayList<>();
+            for (AutomatedDto a : source.automated()) {
+                if (!singleWorkbook && (appFilter != null || flowFilter != null)) {
+                    ManualDto linked = autoToManual.get(new Key(s(a.id()), s(a.sourceWorkbook())));
+                    if (linked != null) {
+                        if (!manualMatches(linked, appFilter, flowFilter)) continue;
+                    } else if (flowFilter != null) {
+                        continue;
+                    } else if (!appFilter.equals(Taxonomy.workbookAppHint(a.sourceWorkbook()))) {
+                        continue;
+                    }
+                }
+                if (!query.isEmpty()) {
+                    String hay = (s(a.id()) + " " + s(a.name()) + " " + s(a.path()) + " " + s(a.sourceWorkbook()))
+                            .toLowerCase(Locale.ROOT);
+                    if (!hay.contains(query)) continue;
+                }
+                if (statLens != null && !"automated".equals(statLens)) continue;
+                filtered.add(a);
+            }
+            return slice(filtered, page, safeSize);
+        }
+
+        if ("mapping".equals(safeTab)) {
+            Map<Key, ManualDto> manualByKey = new HashMap<>();
+            for (ManualDto m : source.manual()) manualByKey.putIfAbsent(new Key(s(m.id()), s(m.sourceWorkbook())), m);
+            List<MappingDto> filtered = new ArrayList<>();
+            for (MappingDto x : source.mapping()) {
+                if (!singleWorkbook && (appFilter != null || flowFilter != null)) {
+                    ManualDto linked = manualByKey.get(new Key(s(x.tcId()), s(x.sourceWorkbook())));
+                    if (linked != null) {
+                        if (!manualMatches(linked, appFilter, flowFilter)) continue;
+                    } else if (flowFilter != null) {
+                        continue;
+                    } else if (!appFilter.equals(Taxonomy.workbookAppHint(x.sourceWorkbook()))) {
+                        continue;
+                    }
+                }
+                if (!query.isEmpty()) {
+                    String hay = (s(x.autoId()) + " " + s(x.tcId()) + " " + s(x.checks()) + " " + s(x.sourceWorkbook()))
+                            .toLowerCase(Locale.ROOT);
+                    if (!hay.contains(query)) continue;
+                }
+                if (statLens != null && !"mapping".equals(statLens)) continue;
+                filtered.add(x);
+            }
+            return slice(filtered, page, safeSize);
+        }
+
+        // Default: manual
+        List<ManualDto> filtered = new ArrayList<>();
+        for (ManualDto m : source.manual()) {
+            if (!singleWorkbook && !manualMatches(m, appFilter, flowFilter)) continue;
+            if (!query.isEmpty()) {
+                String hay = (s(m.id()) + " " + s(m.title()) + " " + s(m.module()) + " "
+                                + s(m.sourceWorkbook()) + " " + s(m.decision()))
+                        .toLowerCase(Locale.ROOT);
+                if (!hay.contains(query)) continue;
+            }
+            if (statLens != null) {
+                switch (statLens) {
+                    case "manual" -> {}
+                    case "feasible", "not_feasible", "undecided" -> {
+                        if (!statLens.equals(Taxonomy.automationFeasibility(m.decision()))) continue;
+                    }
+                    case "yet_to_automate" -> {
+                        boolean yet = "feasible".equals(Taxonomy.automationFeasibility(m.decision()))
+                                && !Taxonomy.isAlreadyAutomatedDecision(m.decision())
+                                && !mappedManualKeys.contains(new Key(s(m.id()), s(m.sourceWorkbook())));
+                        if (!yet) continue;
+                    }
+                    default -> {
+                        continue;
+                    }
+                }
+            }
+            filtered.add(m);
+        }
+        return slice(filtered, page, safeSize);
+    }
+
+    private static boolean manualMatches(ManualDto m, String appFilter, String flowFilter) {
+        if (appFilter != null && !appFilter.equals(Taxonomy.appForRow(m.module(), m.sourceWorkbook()))) return false;
+        if (flowFilter != null && !flowFilter.equals(Taxonomy.flowKey(Taxonomy.treeFeatureName(m.module(), m.sourceWorkbook())))) {
+            return false;
+        }
+        return true;
+    }
+
+    private static <T> PagedRowsResponse<T> slice(List<T> all, int requestedPage, int size) {
+        int total = all.size();
+        int totalPages = total == 0 ? 1 : (int) Math.ceil((double) total / size);
+        int page = Math.max(1, Math.min(requestedPage, totalPages));
+        int from = (page - 1) * size;
+        int to = Math.min(from + size, total);
+        List<T> items = from >= total ? List.of() : all.subList(from, to);
+        return new PagedRowsResponse<>(items, page, size, total, totalPages, page < totalPages, page > 1);
     }
 }
