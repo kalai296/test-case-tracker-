@@ -6,6 +6,7 @@ meta:
   name: "test-case-tracker"
   tier: 2
   version: "0.1"
+  multiArch: true
   frameworks:
     - name: "jdk"
       version: "21"
