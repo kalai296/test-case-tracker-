@@ -14,6 +14,30 @@ sos:
   type: "core_tech_capability"
   name: "quality_governance_platform"
 
+infra:
+  compute:
+    type: "Container"
+    cpu: 1
+    memory: "2Gi"
+    networkProxySideCar: false
+    appPort: 8081
+    appProtocol: "http"
+    healthCheck: true
+    healthProtocol: "http"
+    healthPort: 8081
+    healthURL: "/api/health"
+    startupTime: "120s"
+    gracePeriod: "60s"
+    requestTimeout: "30s"
+    logging:
+      backend: "sumologic"
+    scaling:
+      min: 1
+      max: 2
+      metric:
+        type: "cpu"
+        target: 70
+
 pipeline:
   stages:
     - name: "test"
