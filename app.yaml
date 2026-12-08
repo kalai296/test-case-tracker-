@@ -1,46 +1,32 @@
-
 templateVersion: 2.0
 
 meta:
-  org: "consumer" 
-  pod: "apps-android" 
-  name: "test-case-tracker" 
+  org: "qgp"
+  pod: "qg"
+  name: "test-case-tracker"
   tier: 2
   version: "0.1"
   frameworks:
-    - name: ""
-      version: ""
+    - name: "jdk"
+      version: "21"
+
 sos:
-  type: ""
-  name: ""
+  type: "core_tech_capability"
+  name: "quality_governance_platform"
 
 pipeline:
   stages:
-    - name: "CI"
+    - name: "test"
       env: "ci"
       actions:
         - type: "test"
-          name: "all"
+          name: "unit"
           params:
-            command: ""
-        - type: "codeCoverage"
-          name: "all"
-          params:
-            exclusions: ""
-            inclusions: ""
-            coverageExclusions: ""
-            testExclusions: ""
-            testInclusions: ""
-            cpdExclusions: ""
-            coverageReportPaths: ""
+            command: "mvn -N -q validate"
         - type: "build"
           name: "Build"
           params:
-            command: ""
-            uploadPackage:
-              - pkg: ""
-                clusterName: ""
-              
+            command: "mvn -N -q package"
 
 ciSetup:
   baseContainer:
