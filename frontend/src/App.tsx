@@ -18,6 +18,7 @@ import {
   type Manual,
   type Mapping,
   type Meta,
+  type PagedRows,
   type StatLens,
   type TabKey,
   type Tracker,
@@ -70,6 +71,10 @@ export default function App() {
   const [draft, setDraft] = useState<Draft>({});
   const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(50);
+  const [paged, setPaged] = useState<PagedRows | null>(null);
+  const [rowsLoading, setRowsLoading] = useState(false);
   const toastTimer = useRef<number | undefined>(undefined);
   const dialogRef = useRef<HTMLDialogElement>(null);
 
@@ -284,12 +289,63 @@ export default function App() {
     [tracker.manual, isAll, view],
   );
 
-  const visibleRows = useMemo(() => {
-    const list: (Manual | Automated | Mapping)[] = tracker[tab];
-    return list
-      .map((r, i) => ({ r, i }))
-      .filter(({ r }) => matchesBase(r, tab) && matchesLens(r, tab));
-  }, [tracker, tab, matchesBase, matchesLens]);
+  // Reset to page 1 whenever filters, tab, workbook, lens, or page size change.
+  useEffect(() => {
+    setPage(1);
+  }, [view, tab, filters.app, filters.flow, filters.q, statLens, pageSize]);
+
+  // Fetch the current page of rows from GET /api/tracker/rows.
+  useEffect(() => {
+    if (!loaded) return;
+    let cancelled = false;
+    setRowsLoading(true);
+    const params = new URLSearchParams({
+      tab,
+      app: filters.app,
+      flow: filters.flow,
+      q: filters.q,
+      page: String(page),
+      size: String(pageSize),
+    });
+    if (!isAll) params.set("workbook", view);
+    if (statLens) params.set("lens", statLens);
+
+    api<PagedRows>(`/api/tracker/rows?${params.toString()}`)
+      .then((res) => {
+        if (!cancelled) setPaged(res);
+      })
+      .catch((e) => {
+        if (!cancelled) toast(String(e.message || e));
+      })
+      .finally(() => {
+        if (!cancelled) setRowsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [loaded, tracker, view, isAll, tab, filters.app, filters.flow, filters.q, statLens, page, pageSize, toast]);
+
+  const findRowIndex = (t: TabKey, row: Manual | Automated | Mapping): number => {
+    if (t === "manual") {
+      const m = row as Manual;
+      return tracker.manual.findIndex(
+        (x) => x.id === m.id && x.sourceWorkbook === m.sourceWorkbook && x.title === m.title,
+      );
+    }
+    if (t === "automated") {
+      const a = row as Automated;
+      return tracker.automated.findIndex(
+        (x) => x.id === a.id && x.sourceWorkbook === a.sourceWorkbook && x.name === a.name,
+      );
+    }
+    const r = row as Mapping;
+    return tracker.mapping.findIndex(
+      (x) => x.autoId === r.autoId && x.tcId === r.tcId && x.sourceWorkbook === r.sourceWorkbook,
+    );
+  };
+
+  const pageItems = paged?.items ?? [];
+  const startOffset = paged ? (paged.page - 1) * paged.size : 0;
 
   // ------------------------------------------------------------------ helpers
 
@@ -457,17 +513,19 @@ export default function App() {
       // Stay on the merged view so the coverage tree keeps every app/feature (not just the new file),
       // then jump to the imported app + feature inside it.
       const merged = await fetchTracker(ALL_WORKBOOKS);
-      const sample = merged.manual.find((m) => m.sourceWorkbook === wb);
+      const wbRows = merged.manual.filter((m) => m.sourceWorkbook === wb);
+      const targetApp = wbRows.length ? appForManualRow(wbRows[0]) : app;
+      const features = new Set(wbRows.map((m) => treeFeatureLabel(m)));
       setView(ALL_WORKBOOKS);
       setTracker(merged);
       setTab("manual");
       setStatLens(null);
       setFilters((f) => ({
         ...f,
-        app: sample ? appForManualRow(sample) : app,
-        flow: sample ? treeFeatureLabel(sample) : "all",
+        app: targetApp,
+        flow: features.size === 1 ? Array.from(features)[0] : "all",
       }));
-      setExpanded((prev) => new Set(prev).add(`app:${sample ? appForManualRow(sample) : app}`));
+      setExpanded((prev) => new Set(prev).add(`app:${targetApp}`));
       const c = res.counts || {};
       toast(`Import OK → ${wb} (${c.manual ?? "?"} manual, ${c.automated ?? "?"} auto, ${c.mapping ?? "?"} links).`);
     } catch (e: any) {
@@ -906,13 +964,15 @@ export default function App() {
 
           <main className="card table-wrap">
             <div>
-              {visibleRows.length === 0 ? (
+              {pageItems.length === 0 ? (
                 <p className="empty">
-                  {tab === "manual"
-                    ? "No manual test cases match these filters."
-                    : tab === "automated"
-                      ? "No automated tests match."
-                      : "No mapping rows match."}
+                  {rowsLoading
+                    ? "Loading…"
+                    : tab === "manual"
+                      ? "No manual test cases match these filters."
+                      : tab === "automated"
+                        ? "No automated tests match."
+                        : "No mapping rows match."}
                 </p>
               ) : tab === "manual" ? (
                 <table>
@@ -929,11 +989,15 @@ export default function App() {
                     </tr>
                   </thead>
                   <tbody>
-                    {visibleRows.map(({ r, i }, n) => {
+                    {pageItems.map((r, n) => {
                       const m = r as Manual;
                       return (
-                        <tr key={`${m.sourceWorkbook}-${i}`} className="row-click" onClick={() => openEditor("manual", i)}>
-                          <td className="col-sno muted">{n + 1}</td>
+                        <tr
+                          key={`${m.sourceWorkbook}-${m.id}-${n}`}
+                          className="row-click"
+                          onClick={() => openEditor("manual", findRowIndex("manual", m))}
+                        >
+                          <td className="col-sno muted">{startOffset + n + 1}</td>
                           <td>
                             <code>{m.id}</code>
                           </td>
@@ -966,11 +1030,15 @@ export default function App() {
                     </tr>
                   </thead>
                   <tbody>
-                    {visibleRows.map(({ r, i }, n) => {
+                    {pageItems.map((r, n) => {
                       const a = r as Automated;
                       return (
-                        <tr key={`${a.sourceWorkbook}-${i}`} className="row-click" onClick={() => openEditor("automated", i)}>
-                          <td className="col-sno muted">{n + 1}</td>
+                        <tr
+                          key={`${a.sourceWorkbook}-${a.id}-${n}`}
+                          className="row-click"
+                          onClick={() => openEditor("automated", findRowIndex("automated", a))}
+                        >
+                          <td className="col-sno muted">{startOffset + n + 1}</td>
                           <td>
                             <code>{a.id}</code>
                           </td>
@@ -996,11 +1064,15 @@ export default function App() {
                     </tr>
                   </thead>
                   <tbody>
-                    {visibleRows.map(({ r, i }, n) => {
+                    {pageItems.map((r, n) => {
                       const x = r as Mapping;
                       return (
-                        <tr key={`${x.sourceWorkbook}-${i}`} className="row-click" onClick={() => openEditor("mapping", i)}>
-                          <td className="col-sno muted">{n + 1}</td>
+                        <tr
+                          key={`${x.sourceWorkbook}-${x.autoId}-${x.tcId}-${n}`}
+                          className="row-click"
+                          onClick={() => openEditor("mapping", findRowIndex("mapping", x))}
+                        >
+                          <td className="col-sno muted">{startOffset + n + 1}</td>
                           <td>
                             <code>{x.autoId}</code>
                           </td>
@@ -1016,6 +1088,45 @@ export default function App() {
                 </table>
               )}
             </div>
+            {paged && paged.totalItems > 0 && (
+              <div className="pager">
+                <span className="muted">
+                  Showing {startOffset + 1}–{Math.min(startOffset + pageItems.length, paged.totalItems)} of{" "}
+                  {paged.totalItems}
+                </span>
+                <div className="pager-controls">
+                  <label className="pager-size muted">
+                    Rows
+                    <select value={pageSize} onChange={(e) => setPageSize(Number(e.target.value))}>
+                      {[25, 50, 100, 200].map((n) => (
+                        <option key={n} value={n}>
+                          {n}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button
+                    type="button"
+                    className="btn secondary small"
+                    disabled={!paged.hasPrev || rowsLoading}
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  >
+                    Prev
+                  </button>
+                  <span className="pager-page">
+                    Page {paged.page} / {paged.totalPages}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn secondary small"
+                    disabled={!paged.hasNext || rowsLoading}
+                    onClick={() => setPage((p) => p + 1)}
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            )}
           </main>
         </div>
       </div>

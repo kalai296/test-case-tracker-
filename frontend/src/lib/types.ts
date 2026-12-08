@@ -72,3 +72,13 @@ export type WorkbookSummary = {
   mapping: number;
   createdAt?: string;
 };
+
+export type PagedRows<T = Manual | Automated | Mapping> = {
+  items: T[];
+  page: number;
+  size: number;
+  totalItems: number;
+  totalPages: number;
+  hasNext: boolean;
+  hasPrev: boolean;
+};

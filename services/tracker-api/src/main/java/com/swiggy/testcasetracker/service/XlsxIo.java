@@ -15,8 +15,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.DataFormatter;
-import org.apache.poi.ss.usermodel.FormulaEvaluator;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
@@ -24,7 +24,12 @@ import org.apache.poi.ss.usermodel.WorkbookFactory;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.stereotype.Component;
 
-/** Reads and writes the Manual TCs / Automated Tests / Mapping workbook layout. */
+/**
+ * Reads and writes the Manual TCs / Automated Tests / Mapping workbook layout.
+ * Supports both single-section workbooks (Manual TCs / Automated Tests / Mapping)
+ * and multi-section workbooks (e.g. NUX Manual TCs, Menu Manual TCs, Track Manual TCs, …),
+ * ignoring hidden legacy sheets when visible data sheets exist.
+ */
 @Component
 public class XlsxIo {
 
@@ -41,36 +46,31 @@ public class XlsxIo {
     static final String SHEET_AUTOMATED = "Automated Tests";
     static final String SHEET_MAPPING = "Mapping";
 
-    private static final Map<String, List<String>> TAB_CANDIDATES = Map.of(
-            SHEET_MANUAL,
-            List.of("manual tcs", "manual tc", "manual", "manual test cases", "test cases", "login", "login logout"),
-            SHEET_AUTOMATED,
-            List.of("automated tests", "automated test", "automated", "automation"),
-            SHEET_MAPPING,
-            List.of("mapping", "map", "links"));
-
     // ---------------------------------------------------------------- read
 
     public TrackerPayload read(byte[] data) {
         try (Workbook wb = WorkbookFactory.create(new ByteArrayInputStream(data))) {
             DataFormatter fmt = new DataFormatter();
-            FormulaEvaluator eval = wb.getCreationHelper().createFormulaEvaluator();
 
             List<String> names = new ArrayList<>();
-            for (int i = 0; i < wb.getNumberOfSheets(); i++) names.add(wb.getSheetName(i));
-
-            Sheet manualWs = resolveSheet(wb, SHEET_MANUAL);
-            if (manualWs == null) manualWs = findSheetByHeaders(wb, fmt, eval, "tc id", "title");
-            if (manualWs == null && names.size() == 1) {
-                Sheet only = wb.getSheetAt(0);
-                if (headerKeys(only, fmt, eval).contains("tc id")) manualWs = only;
+            List<Sheet> visible = new ArrayList<>();
+            List<Sheet> all = new ArrayList<>();
+            for (int i = 0; i < wb.getNumberOfSheets(); i++) {
+                Sheet s = wb.getSheetAt(i);
+                names.add(s.getSheetName());
+                all.add(s);
+                if (!wb.isSheetHidden(i) && !wb.isSheetVeryHidden(i)) {
+                    visible.add(s);
+                }
             }
-            Sheet autoWs = resolveSheet(wb, SHEET_AUTOMATED);
-            if (autoWs == null) autoWs = findSheetByHeaders(wb, fmt, eval, "auto id", "test name");
-            Sheet mapWs = resolveSheet(wb, SHEET_MAPPING);
-            if (mapWs == null) mapWs = findSheetByHeaders(wb, fmt, eval, "auto id", "manual tc id");
 
-            if (manualWs == null) {
+            // Prefer visible sheets so hidden legacy/backup tabs aren't imported or duplicated.
+            Classified sheets = classify(visible, fmt);
+            if (sheets.manual().isEmpty()) {
+                sheets = classify(all, fmt);
+            }
+
+            if (sheets.manual().isEmpty()) {
                 throw new IllegalArgumentException(
                         "Could not find a Manual TCs worksheet. Expected a tab named «" + SHEET_MANUAL
                                 + "» (or headers «TC ID» + «Title»). Tabs in this file: "
@@ -79,15 +79,17 @@ public class XlsxIo {
             }
 
             List<ManualDto> manual = new ArrayList<>();
-            for (Map<String, String> r : records(manualWs, MANUAL_HEADERS.size(), fmt, eval)) {
-                String id = pick(r, "TC ID");
-                if (id.isEmpty()) continue;
-                String type = pick(r, "Type");
-                manual.add(new ManualDto(
-                        id, pick(r, "Module"), pick(r, "Requirement / Story ID"), pick(r, "Title"),
-                        pick(r, "Preconditions"), pick(r, "Steps"), pick(r, "Expected Result"),
-                        pick(r, "Priority"), type.isEmpty() ? "Functional" : type,
-                        pick(r, "Automation Decision"), pick(r, "Owner"), pick(r, "Notes"), null));
+            for (Sheet ws : sheets.manual()) {
+                for (Map<String, String> r : records(ws, fmt)) {
+                    String id = pick(r, "TC ID");
+                    if (id.isEmpty()) continue;
+                    String type = pick(r, "Type");
+                    manual.add(new ManualDto(
+                            id, pick(r, "Module"), pick(r, "Requirement / Story ID"), pick(r, "Title"),
+                            pick(r, "Preconditions"), pick(r, "Steps"), pick(r, "Expected Result"),
+                            pick(r, "Priority"), type.isEmpty() ? "Functional" : type,
+                            pick(r, "Automation Decision"), pick(r, "Owner"), pick(r, "Notes"), null));
+                }
             }
             if (manual.isEmpty()) {
                 throw new IllegalArgumentException(
@@ -95,8 +97,8 @@ public class XlsxIo {
             }
 
             List<AutomatedDto> automated = new ArrayList<>();
-            if (autoWs != null) {
-                for (Map<String, String> r : records(autoWs, AUTOMATED_HEADERS.size(), fmt, eval)) {
+            for (Sheet ws : sheets.automated()) {
+                for (Map<String, String> r : records(ws, fmt)) {
                     String id = pick(r, "Auto ID");
                     if (id.isEmpty()) continue;
                     automated.add(new AutomatedDto(
@@ -107,8 +109,8 @@ public class XlsxIo {
             }
 
             List<MappingDto> mapping = new ArrayList<>();
-            if (mapWs != null) {
-                for (Map<String, String> r : records(mapWs, MAPPING_HEADERS.size(), fmt, eval)) {
+            for (Sheet ws : sheets.mapping()) {
+                for (Map<String, String> r : records(ws, fmt)) {
                     String autoId = pick(r, "Auto ID");
                     String tcId = pick(r, "Manual TC ID");
                     if (autoId.isEmpty() || tcId.isEmpty()) continue;
@@ -124,57 +126,71 @@ public class XlsxIo {
         }
     }
 
-    private static String norm(String s) {
-        return (s == null ? "" : s).toLowerCase(Locale.ROOT).trim().replaceAll("\\s+", " ");
-    }
+    private record Classified(List<Sheet> manual, List<Sheet> automated, List<Sheet> mapping) {}
 
-    private static Sheet resolveSheet(Workbook wb, String canonical) {
-        Sheet exact = wb.getSheet(canonical);
-        if (exact != null) return exact;
-        String want = norm(canonical);
-        for (int i = 0; i < wb.getNumberOfSheets(); i++) {
-            if (norm(wb.getSheetName(i)).equals(want)) return wb.getSheetAt(i);
-        }
-        for (String alias : TAB_CANDIDATES.getOrDefault(canonical, List.of())) {
-            for (int i = 0; i < wb.getNumberOfSheets(); i++) {
-                String n = norm(wb.getSheetName(i));
-                if (n.equals(alias) || n.contains(alias)) return wb.getSheetAt(i);
+    private static Classified classify(List<Sheet> candidates, DataFormatter fmt) {
+        List<Sheet> manual = new ArrayList<>();
+        List<Sheet> automated = new ArrayList<>();
+        List<Sheet> mapping = new ArrayList<>();
+
+        for (Sheet ws : candidates) {
+            Set<String> keys = headerKeys(ws, fmt);
+            if (keys.contains("auto id") && keys.contains("manual tc id")) {
+                mapping.add(ws);
+            } else if (keys.contains("auto id") && keys.contains("test name")) {
+                automated.add(ws);
+            } else if (keys.contains("tc id") && keys.contains("title")) {
+                manual.add(ws);
+            } else if (candidates.size() == 1 && keys.contains("tc id")) {
+                manual.add(ws);
             }
         }
-        return null;
+        return new Classified(manual, automated, mapping);
     }
 
-    private static Set<String> headerKeys(Sheet ws, DataFormatter fmt, FormulaEvaluator eval) {
+    private static Set<String> headerKeys(Sheet ws, DataFormatter fmt) {
         Set<String> keys = new HashSet<>();
-        for (int r = 0; r < 5; r++) {
+        int first = ws.getFirstRowNum();
+        int last = Math.min(ws.getLastRowNum(), first + 4);
+        for (int r = first; r <= last; r++) {
             Row row = ws.getRow(r);
             if (row == null) continue;
-            for (int c = 0; c < 30; c++) {
-                Cell cell = row.getCell(c);
-                if (cell == null) continue;
-                String k = fmt.formatCellValue(cell, eval).trim().toLowerCase(Locale.ROOT);
+            int maxCol = Math.min(row.getLastCellNum(), 30);
+            for (int c = 0; c < maxCol; c++) {
+                String k = cellText(row.getCell(c), fmt).toLowerCase(Locale.ROOT);
                 if (!k.isEmpty()) keys.add(k);
             }
         }
         return keys;
     }
 
-    private static Sheet findSheetByHeaders(Workbook wb, DataFormatter fmt, FormulaEvaluator eval, String... need) {
-        for (int i = 0; i < wb.getNumberOfSheets(); i++) {
-            Set<String> keys = headerKeys(wb.getSheetAt(i), fmt, eval);
-            if (keys.containsAll(List.of(need))) return wb.getSheetAt(i);
+    /** Read cached value without re-evaluating formulas (fast and avoids unsupported-function errors). */
+    private static String cellText(Cell cell, DataFormatter fmt) {
+        if (cell == null) return "";
+        if (cell.getCellType() == CellType.FORMULA) {
+            return switch (cell.getCachedFormulaResultType()) {
+                case STRING -> cell.getStringCellValue().trim();
+                case NUMERIC -> fmt.formatRawCellContents(
+                                cell.getNumericCellValue(),
+                                cell.getCellStyle().getDataFormat(),
+                                cell.getCellStyle().getDataFormatString())
+                        .trim();
+                case BOOLEAN -> String.valueOf(cell.getBooleanCellValue());
+                default -> "";
+            };
         }
-        return null;
+        return fmt.formatCellValue(cell).trim();
     }
 
-    private static List<Map<String, String>> records(Sheet ws, int width, DataFormatter fmt, FormulaEvaluator eval) {
+    private static List<Map<String, String>> records(Sheet ws, DataFormatter fmt) {
         List<Map<String, String>> out = new ArrayList<>();
         Row head = ws.getRow(ws.getFirstRowNum());
         if (head == null) return out;
+        int width = Math.max(0, head.getLastCellNum());
+        if (width == 0) return out;
         String[] heads = new String[width];
         for (int c = 0; c < width; c++) {
-            Cell cell = head.getCell(c);
-            heads[c] = cell == null ? "" : fmt.formatCellValue(cell, eval).trim();
+            heads[c] = cellText(head.getCell(c), fmt);
         }
         for (int r = ws.getFirstRowNum() + 1; r <= ws.getLastRowNum(); r++) {
             Row row = ws.getRow(r);
@@ -182,10 +198,10 @@ public class XlsxIo {
             Map<String, String> rec = new LinkedHashMap<>();
             boolean any = false;
             for (int c = 0; c < width; c++) {
-                Cell cell = row.getCell(c);
-                String v = cell == null ? "" : fmt.formatCellValue(cell, eval).trim();
+                if (heads[c].isEmpty()) continue;
+                String v = cellText(row.getCell(c), fmt);
                 if (!v.isEmpty()) any = true;
-                if (!heads[c].isEmpty()) rec.put(heads[c], v);
+                rec.put(heads[c], v);
             }
             if (any) out.add(rec);
         }

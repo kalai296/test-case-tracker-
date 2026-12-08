@@ -111,6 +111,28 @@ public class TrackerController {
         return tracker.loadMerged();
     }
 
+    /** Paginated listing of rows (manual / automated / mapping) with optional workbook, taxonomy, search, and lens filters. */
+    @GetMapping("/tracker/rows")
+    public PagedRowsResponse<?> rows(
+            @RequestParam(defaultValue = "manual") String tab,
+            @RequestParam(defaultValue = "") String workbook,
+            @RequestParam(defaultValue = "all") String app,
+            @RequestParam(defaultValue = "all") String flow,
+            @RequestParam(defaultValue = "") String q,
+            @RequestParam(defaultValue = "") String lens,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "50") int size) {
+        boolean single = workbook != null && !workbook.isBlank() && !workbook.equals("__all__");
+        TrackerPayload source;
+        if (single) {
+            source = tracker.loadWorkbook(workbook);
+        } else {
+            MergedTrackerResponse m = tracker.loadMerged();
+            source = new TrackerPayload(m.manual(), m.automated(), m.mapping());
+        }
+        return tracker.paginateRows(source, single, tab, app, flow, q, lens, page, size);
+    }
+
     @PutMapping("/tracker/merged")
     public Map<String, Object> putMerged(@RequestBody TrackerPayload body) {
         List<String> written = tracker.saveMerged(body);

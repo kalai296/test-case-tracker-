@@ -186,4 +186,32 @@ public final class Taxonomy {
         String s = name == null ? "" : name.trim();
         return s.isEmpty() ? "__unassigned__" : s.toLowerCase(Locale.ROOT);
     }
+
+    private static final List<String> NOT_FEASIBLE_PHRASES = List.of(
+            "not feasible", "not automatable", "non automatable", "non-automatable", "nonautomatable",
+            "infeasible", "manual only", "cannot automate", "can't automate", "no automation");
+
+    private static final List<String> FEASIBLE_PHRASES = List.of(
+            "already automated", "automated", "automate", "candidate", "automatable", "feasible", "yes",
+            "in progress", "wip", "partial automation");
+
+    private static final List<String> UNDECIDED_PHRASES =
+            List.of("pending", "review", "tbd", "unknown", "to be decided");
+
+    /** Mirrors {@code frontend/src/lib/taxonomy.ts#automationFeasibility}. */
+    public static String automationFeasibility(String decision) {
+        String raw = decision == null ? "" : decision.trim();
+        if (raw.isEmpty()) return "undecided";
+        String low = raw.toLowerCase(Locale.ROOT);
+        if (low.equals("no") || low.equals("n")) return "not_feasible";
+        for (String p : NOT_FEASIBLE_PHRASES) if (low.contains(p)) return "not_feasible";
+        for (String p : FEASIBLE_PHRASES) if (low.contains(p)) return "feasible";
+        if (low.contains("automate") && !low.contains("not")) return "feasible";
+        for (String p : UNDECIDED_PHRASES) if (low.contains(p)) return "undecided";
+        return "undecided";
+    }
+
+    public static boolean isAlreadyAutomatedDecision(String decision) {
+        return decision != null && decision.trim().toLowerCase(Locale.ROOT).contains("already automated");
+    }
 }
