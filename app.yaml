@@ -1,46 +1,89 @@
-
 templateVersion: 2.0
 
 meta:
-  org: "consumer" 
-  pod: "apps-android" 
-  name: "test-case-tracker" 
+  org: "qgp"
+  pod: "qg"
+  name: "test-case-tracker"
   tier: 2
   version: "0.1"
+  multiArch: true
   frameworks:
-    - name: ""
-      version: ""
+    - name: "jdk"
+      version: "21"
+      vendor: "open"
+
 sos:
-  type: ""
-  name: ""
+  type: "core_tech_capability"
+  name: "quality_governance_platform"
+
+envVar:
+  secret:
+    - "DATABASE_URL"
+    - "DATABASE_USER"
+    - "DATABASE_PASSWORD"
+    - "REDIS_HOST"
+    - "REDIS_PORT"
+
+infra:
+  compute:
+    type: "Container"
+    cpu: 1
+    memory: "2Gi"
+    networkProxySideCar: false
+    appPort: 8081
+    appProtocol: "http"
+    healthCheck: true
+    healthProtocol: "http"
+    healthPort: 8081
+    healthURL: "/api/health"
+    startupTime: "120s"
+    gracePeriod: "60s"
+    requestTimeout: "30s"
+    logging:
+      backend: "sumologic"
+    scaling:
+      min: 1
+      max: 2
+      metric:
+        type: "cpu"
+        target: 70
+  storage:
+    - type: "redis"
+      name: "testcasetrackerredis"
+      params:
+        clusterName: "test-case-tracker-redis"
+        cluster: true
+        shards: 1
+        replicas: 1
+        engineVersion: "8.1"
+        nodeType: "cache.t4g.small"
 
 pipeline:
   stages:
-    - name: "CI"
+    - name: "test"
       env: "ci"
       actions:
         - type: "test"
-          name: "all"
+          name: "unit"
           params:
-            command: ""
+            command: "mvn -pl services/tracker-api -am test"
         - type: "codeCoverage"
-          name: "all"
+          name: "unit"
           params:
-            exclusions: ""
-            inclusions: ""
-            coverageExclusions: ""
-            testExclusions: ""
-            testInclusions: ""
-            cpdExclusions: ""
-            coverageReportPaths: ""
+            coverageExclusions: "**/config/**,**/domain/**,**/repo/**"
+            testInclusions: "**/src/test/java/**"
+            coverageReportPaths: "services/tracker-api/target/site/jacoco/jacoco.xml"
+    - name: "build"
+      env: "ci"
+      actions:
         - type: "build"
           name: "Build"
           params:
-            command: ""
+            command: "mvn -pl services/tracker-api -am package -DskipTests"
             uploadPackage:
-              - pkg: ""
-                clusterName: ""
-              
+              - pkg: "docker"
+                clusterName: "test-case-tracker-executor"
+                file: "services/tracker-api/Dockerfile"
 
 ciSetup:
   baseContainer:
