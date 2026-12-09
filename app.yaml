@@ -73,9 +73,6 @@ pipeline:
             coverageExclusions: "**/config/**,**/domain/**,**/repo/**"
             testInclusions: "**/src/test/java/**"
             coverageReportPaths: "services/tracker-api/target/site/jacoco/jacoco.xml"
-    - name: "build"
-      env: "ci"
-      actions:
         - type: "build"
           name: "Build"
           params:
