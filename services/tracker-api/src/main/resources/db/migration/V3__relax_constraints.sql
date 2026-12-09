@@ -1,23 +1,23 @@
 -- Imported workbooks may contain duplicate IDs and long cell values; mirror .xlsx semantics.
-ALTER TABLE manual_tc DROP CONSTRAINT IF EXISTS manual_tc_workbook_id_tc_id_key;
-ALTER TABLE automated_test DROP CONSTRAINT IF EXISTS automated_test_workbook_id_auto_id_key;
-ALTER TABLE mapping_row DROP CONSTRAINT IF EXISTS mapping_row_workbook_id_auto_id_tc_id_key;
+ALTER TABLE manual_tc DROP INDEX uq_manual_tc_workbook_tc;
+ALTER TABLE automated_test DROP INDEX uq_automated_test_workbook_auto;
+ALTER TABLE mapping_row DROP INDEX uq_mapping_row_workbook_auto_tc;
 
 ALTER TABLE manual_tc
-    ALTER COLUMN tc_id TYPE TEXT,
-    ALTER COLUMN priority TYPE TEXT,
-    ALTER COLUMN type TYPE TEXT,
-    ALTER COLUMN owner TYPE TEXT;
+    MODIFY COLUMN tc_id TEXT NOT NULL,
+    MODIFY COLUMN priority TEXT NOT NULL DEFAULT (''),
+    MODIFY COLUMN type TEXT NOT NULL DEFAULT ('Functional'),
+    MODIFY COLUMN owner TEXT NOT NULL DEFAULT ('');
 
 ALTER TABLE automated_test
-    ALTER COLUMN auto_id TYPE TEXT,
-    ALTER COLUMN framework TYPE TEXT,
-    ALTER COLUMN suite_tag TYPE TEXT,
-    ALTER COLUMN test_level TYPE TEXT,
-    ALTER COLUMN last_result TYPE TEXT,
-    ALTER COLUMN last_run_date TYPE TEXT,
-    ALTER COLUMN owner TYPE TEXT;
+    MODIFY COLUMN auto_id TEXT NOT NULL,
+    MODIFY COLUMN framework TEXT NOT NULL DEFAULT (''),
+    MODIFY COLUMN suite_tag TEXT NOT NULL DEFAULT (''),
+    MODIFY COLUMN test_level TEXT NOT NULL DEFAULT (''),
+    MODIFY COLUMN last_result TEXT NOT NULL DEFAULT (''),
+    MODIFY COLUMN last_run_date TEXT NOT NULL DEFAULT (''),
+    MODIFY COLUMN owner TEXT NOT NULL DEFAULT ('');
 
 ALTER TABLE mapping_row
-    ALTER COLUMN auto_id TYPE TEXT,
-    ALTER COLUMN tc_id TYPE TEXT;
+    MODIFY COLUMN auto_id TEXT NOT NULL,
+    MODIFY COLUMN tc_id TEXT NOT NULL;

@@ -1,6 +1,6 @@
 # Test Case Tracker (product)
 
-Distributed **Test Case Tracker**: Java Spring Boot API, React frontend, PostgreSQL, Redis cache, API Gateway with rate limiting, and nginx load balancing.
+Distributed **Test Case Tracker**: Java Spring Boot API, React frontend, MySQL, Redis cache, API Gateway with rate limiting, and nginx load balancing.
 
 **Not** part of `consumerapps-test` — separate repository and deployment lifecycle.
 
@@ -28,8 +28,8 @@ docker compose up --build
 ## Develop backend only
 
 ```bash
-# Postgres on :5433, Redis on :6380 (or docker compose up postgres redis)
-export DATABASE_URL=jdbc:postgresql://localhost:5433/tc_tracker
+# MySQL on :3307, Redis on :6380 (or docker compose up mysql redis)
+export DATABASE_URL=jdbc:mysql://localhost:3307/tc_tracker?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
 export DATABASE_USER=tc_tracker DATABASE_PASSWORD=tc_tracker
 export REDIS_HOST=localhost REDIS_PORT=6380
 mvn -pl services/tracker-api spring-boot:run

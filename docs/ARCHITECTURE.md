@@ -1,6 +1,6 @@
 # Test Case Tracker — distributed architecture
 
-Standalone product (separate from `consumerapps-test`). Replaces file-only storage with **PostgreSQL** and adds horizontal scale patterns.
+Standalone product (separate from `consumerapps-test`). Replaces file-only storage with **MySQL** and adds horizontal scale patterns.
 
 ## Request path
 
@@ -12,14 +12,14 @@ flowchart LR
   GW2[API Gateway 2]
   API1[Tracker API 1]
   API2[Tracker API 2]
-  PG[(PostgreSQL)]
+  DB[(MySQL)]
   RD[(Redis)]
 
   UI --> LB
   LB --> GW1 & GW2
   GW1 --> API1
   GW2 --> API2
-  API1 & API2 --> PG
+  API1 & API2 --> DB
   API1 & API2 --> RD
   GW1 & GW2 --> RD
 ```
@@ -30,7 +30,7 @@ flowchart LR
 | **Load balancer** | Nginx `least_conn` across gateway replicas |
 | **API Gateway** | Spring Cloud Gateway; routing, CORS, **Redis token-bucket rate limit** |
 | **Tracker API** | Spring Boot 3; JPA + Flyway; **Redis cache** for merged tracker reads |
-| **PostgreSQL** | Durable workbooks, manual / automated / mapping rows |
+| **MySQL** | Durable workbooks, manual / automated / mapping rows |
 | **Redis** | Distributed rate limiting + shared response cache |
 
 ## Data model
@@ -52,7 +52,7 @@ docker compose up --build
 ## Production notes
 
 - Point gateways at a **single tracker-api service** behind k8s Service, or keep per-pod URIs with a shared DB.
-- Use managed Postgres + Redis (ElastiCache / Memorystore).
+- Use managed MySQL + Redis (ElastiCache / Memorystore).
 - Terminate TLS at cloud LB; pass `X-Forwarded-For` for rate-limit keys.
 - Add auth (OAuth / API keys) at the gateway before exposing beyond VPN.
 

@@ -13,28 +13,34 @@ public class AutomatedTestEntity {
     @Column(name = "workbook_id", nullable = false)
     private Long workbookId;
 
-    @Column(name = "auto_id", nullable = false)
+    @Column(name = "auto_id", nullable = false, columnDefinition = "TEXT")
     private String autoId;
 
+    @Column(columnDefinition = "TEXT")
     private String name = "";
+
+    @Column(columnDefinition = "TEXT")
     private String framework = "";
 
-    @Column(name = "script_path")
+    @Column(name = "script_path", columnDefinition = "TEXT")
     private String scriptPath = "";
 
-    @Column(name = "suite_tag")
+    @Column(name = "suite_tag", columnDefinition = "TEXT")
     private String suiteTag = "";
 
-    @Column(name = "test_level")
+    @Column(name = "test_level", columnDefinition = "TEXT")
     private String testLevel = "";
 
-    @Column(name = "last_result")
+    @Column(name = "last_result", columnDefinition = "TEXT")
     private String lastResult = "";
 
-    @Column(name = "last_run_date")
+    @Column(name = "last_run_date", columnDefinition = "TEXT")
     private String lastRunDate = "";
 
+    @Column(columnDefinition = "TEXT")
     private String owner = "";
+
+    @Column(columnDefinition = "TEXT")
     private String notes = "";
 
     public Long getId() { return id; }

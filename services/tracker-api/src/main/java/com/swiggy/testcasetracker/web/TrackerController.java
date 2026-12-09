@@ -40,7 +40,7 @@ public class TrackerController {
                 "ok", true,
                 "apiVersion", 5,
                 "product", "test-case-tracker",
-                "storage", "postgresql",
+                "storage", "mysql",
                 "features", List.of(
                         "import-xlsx", "tracker-merged", "multi-workbook-import", "app-import-export",
                         "workbook-delete"));

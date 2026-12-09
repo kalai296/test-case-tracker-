@@ -1,17 +1,18 @@
-# Local distributed stack: LB → API Gateway (×2) → Tracker API (×2) → Postgres + Redis
+# Local distributed stack: LB → API Gateway (×2) → Tracker API (×2) → MySQL + Redis
 services:
-  postgres:
-    image: 157529275398.dkr.ecr.ap-southeast-1.amazonaws.com/ci-libraries/docker/library/postgres:16
+  mysql:
+    image: 157529275398.dkr.ecr.ap-southeast-1.amazonaws.com/ci-libraries/docker/library/mysql:8.4
     environment:
-      POSTGRES_DB: tc_tracker
-      POSTGRES_USER: tc_tracker
-      POSTGRES_PASSWORD: tc_tracker
+      MYSQL_DATABASE: tc_tracker
+      MYSQL_USER: tc_tracker
+      MYSQL_PASSWORD: tc_tracker
+      MYSQL_ROOT_PASSWORD: tc_tracker
     ports:
-      - "5433:5432"
+      - "3307:3306"
     volumes:
-      - tc_pg_data:/var/lib/postgresql/data
+      - tc_mysql_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U tc_tracker -d tc_tracker"]
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "tc_tracker", "-ptc_tracker"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -31,13 +32,13 @@ services:
       context: .
       dockerfile: services/tracker-api/Dockerfile
     environment:
-      DATABASE_URL: jdbc:postgresql://postgres:5432/tc_tracker
+      DATABASE_URL: jdbc:mysql://mysql:3306/tc_tracker?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
       DATABASE_USER: tc_tracker
       DATABASE_PASSWORD: tc_tracker
       REDIS_HOST: redis
       SERVER_PORT: 8081
     depends_on:
-      postgres:
+      mysql:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -47,13 +48,13 @@ services:
       context: .
       dockerfile: services/tracker-api/Dockerfile
     environment:
-      DATABASE_URL: jdbc:postgresql://postgres:5432/tc_tracker
+      DATABASE_URL: jdbc:mysql://mysql:3306/tc_tracker?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
       DATABASE_USER: tc_tracker
       DATABASE_PASSWORD: tc_tracker
       REDIS_HOST: redis
       SERVER_PORT: 8081
     depends_on:
-      postgres:
+      mysql:
         condition: service_healthy
       redis:
         condition: service_healthy
@@ -104,4 +105,4 @@ services:
       - load-balancer
 
 volumes:
-  tc_pg_data:
+  tc_mysql_data:

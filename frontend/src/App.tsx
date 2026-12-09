@@ -656,7 +656,7 @@ export default function App() {
         <div className="brand">
           <h1>Test Case Tracker</h1>
           <p className="muted">
-            Manual TCs · Automated Tests · Mapping — stored in PostgreSQL (import / export as <code>.xlsx</code>; edits save
+            Manual TCs · Automated Tests · Mapping — stored in MySQL (import / export as <code>.xlsx</code>; edits save
             automatically)
           </p>
         </div>

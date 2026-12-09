@@ -13,28 +13,41 @@ public class ManualTcEntity {
     @Column(name = "workbook_id", nullable = false)
     private Long workbookId;
 
-    @Column(name = "tc_id", nullable = false)
+    @Column(name = "tc_id", nullable = false, columnDefinition = "TEXT")
     private String tcId;
 
-  @Column(nullable = false)
-  private String module = "";
+    @Column(nullable = false, columnDefinition = "TEXT")
+    private String module = "";
 
-  private String story = "";
-  private String title = "";
-  private String preconditions = "";
-  private String steps = "";
+    @Column(columnDefinition = "TEXT")
+    private String story = "";
 
-  @Column(name = "expected_result")
-  private String expectedResult = "";
+    @Column(columnDefinition = "TEXT")
+    private String title = "";
 
-  private String priority = "";
-  private String type = "Functional";
+    @Column(columnDefinition = "TEXT")
+    private String preconditions = "";
 
-  @Column(name = "automation_decision")
-  private String automationDecision = "";
+    @Column(columnDefinition = "TEXT")
+    private String steps = "";
 
-  private String owner = "";
-  private String notes = "";
+    @Column(name = "expected_result", columnDefinition = "TEXT")
+    private String expectedResult = "";
+
+    @Column(columnDefinition = "TEXT")
+    private String priority = "";
+
+    @Column(columnDefinition = "TEXT")
+    private String type = "Functional";
+
+    @Column(name = "automation_decision", columnDefinition = "TEXT")
+    private String automationDecision = "";
+
+    @Column(columnDefinition = "TEXT")
+    private String owner = "";
+
+    @Column(columnDefinition = "TEXT")
+    private String notes = "";
 
     public Long getId() { return id; }
     public void setId(Long id) { this.id = id; }

@@ -13,12 +13,13 @@ public class MappingRowEntity {
     @Column(name = "workbook_id", nullable = false)
     private Long workbookId;
 
-    @Column(name = "auto_id", nullable = false)
+    @Column(name = "auto_id", nullable = false, columnDefinition = "TEXT")
     private String autoId;
 
-    @Column(name = "tc_id", nullable = false)
+    @Column(name = "tc_id", nullable = false, columnDefinition = "TEXT")
     private String tcId;
 
+    @Column(columnDefinition = "TEXT")
     private String checks = "";
 
     public Long getId() { return id; }
