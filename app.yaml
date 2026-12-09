@@ -10,10 +10,19 @@ meta:
   frameworks:
     - name: "jdk"
       version: "21"
+      vendor: "open"
 
 sos:
   type: "core_tech_capability"
   name: "quality_governance_platform"
+
+envVar:
+  secret:
+    - "DATABASE_URL"
+    - "DATABASE_USER"
+    - "DATABASE_PASSWORD"
+    - "REDIS_HOST"
+    - "REDIS_PORT"
 
 infra:
   compute:
@@ -38,6 +47,16 @@ infra:
       metric:
         type: "cpu"
         target: 70
+  storage:
+    - type: "redis"
+      name: "testcasetrackerredis"
+      params:
+        clusterName: "test-case-tracker-redis"
+        cluster: true
+        shards: 1
+        replicas: 1
+        engineVersion: "8.1"
+        nodeType: "cache.t4g.small"
 
 pipeline:
   stages:
@@ -47,19 +66,21 @@ pipeline:
         - type: "test"
           name: "unit"
           params:
-            command: >-
-              mvn -N -q validate
-              && mkdir -p target/site/jacoco
-              && printf '<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE report PUBLIC "-//JACOCO//DTD Report 1.1//EN" "report.dtd"><report name="scaffold"><sessioninfo id="scaffold" start="0" dump="0"/></report>' > target/site/jacoco/jacoco.xml
+            command: "mvn -pl services/tracker-api -am test"
         - type: "codeCoverage"
           name: "unit"
           params:
-            exclusions: "**"
-            coverageReportPaths: "target/site/jacoco/jacoco.xml"
+            coverageExclusions: "**/config/**,**/domain/**,**/repo/**"
+            testInclusions: "**/src/test/java/**"
+            coverageReportPaths: "services/tracker-api/target/site/jacoco/jacoco.xml"
         - type: "build"
           name: "Build"
           params:
-            command: "mvn -N -q package"
+            command: "mvn -pl services/tracker-api -am package -DskipTests"
+            uploadPackage:
+              - pkg: "docker"
+                clusterName: "test-case-tracker-executor"
+                file: "services/tracker-api/Dockerfile"
 
 ciSetup:
   baseContainer:
