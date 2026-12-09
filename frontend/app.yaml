@@ -1,0 +1,74 @@
+templateVersion: 2.0
+
+meta:
+  org: "qgp"
+  pod: "qg"
+  name: "test-case-tracker-frontend"
+  tier: 2
+  version: "0.1"
+  multiArch: true
+  frameworks:
+    - name: "node"
+      version: "22"
+
+sos:
+  type: "core_tech_capability"
+  name: "quality_governance_platform"
+
+envVar:
+  secret:
+    - "VITE_API_BASE"
+
+infra:
+  compute:
+    type: "Container"
+    cpu: 0.5
+    memory: "256Mi"
+    networkProxySideCar: false
+    appPort: 80
+    appProtocol: "http"
+    healthCheck: true
+    healthProtocol: "http"
+    healthPort: 80
+    healthURL: "/"
+    startupTime: "60s"
+    gracePeriod: "30s"
+    requestTimeout: "30s"
+    logging:
+      backend: "sumologic"
+    scaling:
+      min: 1
+      max: 2
+      metric:
+        type: "cpu"
+        target: 70
+
+pipeline:
+  stages:
+    - name: "test"
+    env: "ci"
+    actions:
+      - type: "test"
+        name: "unit"
+        params:
+          command: "cd frontend && npm install && npm run build"
+      - type: "codeCoverage"
+        name: "unit"
+        params:
+          exclusions: "**"
+          coverageReportPaths: "frontend/dist/index.html"
+      - type: "build"
+        name: "Build"
+        params:
+          command: "echo frontend image"
+          uploadPackage:
+            - pkg: "docker"
+              clusterName: "test-case-tracker-frontend"
+              file: "frontend/Dockerfile"
+
+ciSetup:
+  baseContainer:
+    name: "ubuntu-dind"
+    resources:
+      cpu: "4"
+      memory: "8Gi"
