@@ -47,16 +47,6 @@ infra:
       metric:
         type: "cpu"
         target: 70
-  storage:
-    - type: "redis"
-      name: "testcasetrackerredis"
-      params:
-        clusterName: "test-case-tracker-redis"
-        cluster: true
-        shards: 1
-        replicas: 1
-        engineVersion: "8.1"
-        nodeType: "cache.t4g.small"
 
 pipeline:
   stages:
