@@ -1,0 +1,41 @@
+spring:
+  application:
+    name: tracker-api
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 25MB
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/tc_tracker}
+    username: ${DATABASE_USER:tc_tracker}
+    password: ${DATABASE_PASSWORD:tc_tracker}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+  cache:
+    type: redis
+    redis:
+      time-to-live: 60s
+
+server:
+  port: ${SERVER_PORT:8081}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when_authorized
+
+tc-tracker:
+  cache:
+    merged-ttl-seconds: 60
