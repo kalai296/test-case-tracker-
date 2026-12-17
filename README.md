@@ -48,6 +48,19 @@ mvn -pl gateway spring-boot:run
 cd frontend && npm install && VITE_API_BASE=http://localhost:8090 npm run dev
 ```
 
+## Playwright (UI + API automation)
+
+```bash
+# Start stack (repo root; requires Docker Desktop):
+docker compose up --build
+
+cd playwright && ./setup.sh && npm test
+```
+
+If `npm` or `docker` is not found, see [playwright/README.md](playwright/README.md).
+
+See [playwright/README.md](playwright/README.md).
+
 ## API (initial)
 
 - `GET /api/health`
