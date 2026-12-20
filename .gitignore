@@ -11,3 +11,5 @@ playwright/playwright-report/
 playwright/.env
 frontend/dist/
 *.log
+services/cpx-api/data/
+performance/gatling-cpx/target/

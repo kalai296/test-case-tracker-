@@ -1,0 +1,25 @@
+# Use with: docker compose -f docker-compose.yml -f docker-compose.local.yml up
+# Public images when Swiggy ECR is not logged in (Colima / local dev).
+services:
+  mysql:
+    image: mysql:8.4
+  redis:
+    image: redis:7-alpine
+  load-balancer:
+    image: nginx:1.27-alpine
+  tracker-api-1:
+    build:
+      dockerfile: services/tracker-api/Dockerfile.local
+  tracker-api-2:
+    build:
+      dockerfile: services/tracker-api/Dockerfile.local
+  gateway-1:
+    build:
+      dockerfile: gateway/Dockerfile.local
+  gateway-2:
+    build:
+      dockerfile: gateway/Dockerfile.local
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile

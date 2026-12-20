@@ -14,12 +14,4 @@ test.describe("Test Case Tracker UI", () => {
     await manualTab.click();
     await expect(manualTab).toHaveClass(/active/);
   });
-
-  test("manual tab is available after data loads1", async ({ page }) => {
-    await page.goto("/");
-    const manualTab = page.locator("nav.tabs").getByRole("button", { name: "Manual TCs", exact: true });
-    await expect(manualTab).toBeVisible({ timeout: 30_000 });
-    await manualTab.click();
-    await expect(manualTab).toHaveClass(/active/);
-  });
 });

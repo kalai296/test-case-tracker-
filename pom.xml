@@ -13,6 +13,8 @@
     <modules>
         <module>gateway</module>
         <module>services/tracker-api</module>
+        <module>services/cpx-api</module>
+        <module>performance/gatling-cpx</module>
     </modules>
 
     <properties>

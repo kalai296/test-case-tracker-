@@ -41,15 +41,29 @@ export NVM_DIR="$HOME/.nvm" && . "$NVM_DIR/nvm.sh" && nvm use
 
 ## Run tests
 
-Requires the app reachable at the URLs in `.env` (default `8090` / `5173`). Use repo-root `docker compose up --build`, or point `.env` at any running instance.
+**UI tests** auto-start the frontend via `start-ui.sh` (Playwright `webServer`). The **API must be up** first (default `http://localhost:8090`):
+
+```bash
+# From repo root (Docker required for full stack):
+docker compose up --build
+```
+
+If the API is already running elsewhere, set `API_BASE_URL` in `playwright/.env`. If both servers are already running, set `PLAYWRIGHT_SKIP_WEBSERVER=1`.
 
 ```bash
 npm test              # api + ui (UI runs **headed** by default)
-# or if npm is not on PATH:
-./run-tests.sh
-npm run test:api      # API only
+# If `npm` / `npx` is not on PATH (common in Cursor terminal):
+./pw.sh test
+./pw.sh test --project=api
+./pw.sh test tests/ui/demo-flow.spec.ts --project=ui
+./debug-demo.sh       # demo spec in Playwright Inspector (--debug)
+./run-tests.sh        # npm test via nvm
+
+npm run test:api      # API only (when npm works)
 npm run test:ui       # UI in visible Chromium
-npm run test:ui:headless   # UI without browser window
+npm run test:demo     # manager demo flow
+npm run test:demo:debug
+npm run test:ui:headless
 npm run report        # open last HTML report
 ```
 

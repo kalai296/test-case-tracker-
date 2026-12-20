@@ -864,3 +864,56 @@ code {
   color: var(--text);
   padding: 0 0.25rem;
 }
+
+.cpx-page {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 3rem;
+}
+
+.cpx-header h1 {
+  margin: 0.35rem 0 0.25rem;
+  font-size: 1.4rem;
+}
+
+.cpx-card {
+  margin-top: 1rem;
+  padding: 1.25rem;
+}
+
+.cpx-card h2 {
+  margin: 0 0 1rem;
+  font-size: 1.05rem;
+}
+
+.cpx-alert {
+  background: rgba(248, 113, 113, 0.12);
+  border: 1px solid var(--danger);
+  color: #fecaca;
+  padding: 0.65rem 0.85rem;
+  border-radius: var(--radius);
+  margin: 1rem 0;
+}
+
+.cpx-success {
+  color: var(--accent);
+  font-weight: 600;
+  margin-top: 1rem;
+}
+
+.cpx-task-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1rem;
+}
+
+.cpx-task-list li {
+  display: flex;
+  justify-content: space-between;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.cpx-done {
+  color: var(--accent);
+}

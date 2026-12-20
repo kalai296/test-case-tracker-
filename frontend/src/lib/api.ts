@@ -1,4 +1,7 @@
-export const API_BASE: string = import.meta.env.VITE_API_BASE || "http://localhost:8090";
+/** Dev: empty base → Vite proxies `/api` (see vite.config.ts). Prod/docker: set VITE_API_BASE. */
+export const API_BASE: string =
+  import.meta.env.VITE_API_BASE ??
+  (import.meta.env.DEV ? "" : "http://localhost:8090");
 
 export async function api<T = any>(path: string, opts: RequestInit = {}): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, opts);

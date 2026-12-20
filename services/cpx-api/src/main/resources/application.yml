@@ -1,0 +1,30 @@
+spring:
+  application:
+    name: cpx-api
+  datasource:
+    url: ${CPX_DATABASE_URL:jdbc:h2:file:./data/cpx;DB_CLOSE_DELAY=-1}
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+
+server:
+  port: ${CPX_SERVER_PORT:8082}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+cpx:
+  spec-id: CPX-2026-001
+  eligible-visit-types: OFFICE_FOLLOW_UP,ANNUAL_PHYSICAL
+  max-otp-attempts: 3
+  demo-otp: "123456"
+  test-endpoints-enabled: ${CPX_TEST_ENDPOINTS:true}

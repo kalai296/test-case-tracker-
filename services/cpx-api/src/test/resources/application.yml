@@ -1,0 +1,18 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:cpx_test;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+
+cpx:
+  spec-id: CPX-TEST
+  eligible-visit-types: OFFICE_FOLLOW_UP
+  max-otp-attempts: 3
+  demo-otp: "123456"
+  test-endpoints-enabled: true

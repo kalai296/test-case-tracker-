@@ -1,0 +1,25 @@
+# Local / Colima build without Swiggy ECR (public Eclipse Temurin 21).
+FROM eclipse-temurin:21-jdk-jammy AS build
+
+ARG MAVEN_VERSION=3.9.9
+RUN apt-get update -qq && apt-get install -y -qq wget ca-certificates \
+    && wget -q https://archive.apache.org/dist/maven/maven-3/${MAVEN_VERSION}/binaries/apache-maven-${MAVEN_VERSION}-bin.tar.gz -O /tmp/maven.tar.gz \
+    && tar -xzf /tmp/maven.tar.gz -C /opt \
+    && ln -s /opt/apache-maven-${MAVEN_VERSION}/bin/mvn /usr/bin/mvn \
+    && rm -f /tmp/maven.tar.gz \
+    && mvn -version
+
+WORKDIR /src
+COPY pom.xml .
+COPY gateway/pom.xml gateway/pom.xml
+COPY services/tracker-api/pom.xml services/tracker-api/pom.xml
+RUN mvn -q -pl services/tracker-api -am dependency:go-offline -DskipTests
+COPY gateway gateway
+COPY services/tracker-api services/tracker-api
+RUN mvn -q -pl services/tracker-api -am package -DskipTests
+
+FROM eclipse-temurin:21-jre-jammy
+WORKDIR /app
+COPY --from=build /src/services/tracker-api/target/tracker-api-*.jar app.jar
+EXPOSE 8081
+ENTRYPOINT ["java", "-jar", "app.jar"]
