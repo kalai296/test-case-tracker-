@@ -1,0 +1,40 @@
+trigger:
+  name: cpx-api-pr
+  identifier: cpx_api_pr
+  enabled: true
+  description: Run CPX API CI on pull requests touching CPX service
+  orgIdentifier: qgp
+  projectIdentifier: qg
+  pipelineIdentifier: cpx_api
+  source:
+    type: Webhook
+    spec:
+      type: Github
+      spec:
+        type: PullRequest
+        spec:
+          connectorRef: github_kalai296
+          autoAbortPreviousExecutions: true
+          payloadConditions:
+            - key: targetBranch
+              operator: In
+              value: main, switch-to-mysql
+            - key: changedFiles
+              operator: Contains
+              value: services/cpx-api
+          headerConditions: []
+          repoName: kalai296/test-case-tracker-
+          actions:
+            - Open
+            - Reopen
+            - Synchronize
+  inputYaml: |
+    pipeline:
+      identifier: cpx_api
+      properties:
+        ci:
+          codebase:
+            build:
+              type: PR
+              spec:
+                number: <+trigger.prNumber>

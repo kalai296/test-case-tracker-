@@ -1,0 +1,80 @@
+pipeline:
+  name: cpx-api
+  identifier: cpx_api
+  projectIdentifier: qg
+  orgIdentifier: qgp
+  tags:
+    service: cpx-api
+    repo: test-case-tracker-
+  properties:
+    ci:
+      codebase:
+        connectorRef: github_kalai296
+        repoName: kalai296/test-case-tracker-
+        build: <+input>
+  stages:
+    - stage:
+        name: Build and Test
+        identifier: build_and_test
+        description: Build, test, and publish the CPX API (Spring Boot, Java 21)
+        type: CI
+        spec:
+          cloneCodebase: true
+          caching:
+            enabled: true
+            paths:
+              - /root/.m2/repository
+          platform:
+            os: Linux
+            arch: Amd64
+          runtime:
+            type: Cloud
+            spec: {}
+          execution:
+            steps:
+              - step:
+                  type: Run
+                  name: Unit Tests
+                  identifier: unit_tests
+                  spec:
+                    shell: Sh
+                    command: |-
+                      mvn -f services/cpx-api/pom.xml test -B
+                    reports:
+                      type: JUnit
+                      spec:
+                        paths:
+                          - services/cpx-api/target/surefire-reports/*.xml
+              - step:
+                  type: Run
+                  name: Package
+                  identifier: package
+                  spec:
+                    shell: Sh
+                    command: |-
+                      mvn -f services/cpx-api/pom.xml package -DskipTests -B
+              - step:
+                  type: BuildAndPushDockerRegistry
+                  name: Build and Push Image
+                  identifier: build_and_push
+                  spec:
+                    connectorRef: <+input> # Docker registry connector (e.g. ECR)
+                    repo: <+input>        # e.g. 157529275398.dkr.ecr.ap-southeast-1.amazonaws.com/qg/cpx-api
+                    tags:
+                      - <+pipeline.sequenceId>
+                      - <+codebase.shortCommitSha>
+                    dockerfile: services/cpx-api/Dockerfile
+                    context: .
+          infrastructure:
+            type: KubernetesDirect
+            spec:
+              connectorRef: <+input>
+              namespace: harness-delegate
+              automountServiceAccountToken: true
+              nodeSelector: {}
+              os: Linux
+        variables:
+          - name: MAVEN_OPTS
+            type: String
+            description: Maven options
+            value: "-Dmaven.repo.local=/root/.m2/repository"
