@@ -1,0 +1,77 @@
+templateVersion: 2.0
+
+meta:
+  org: "qgp"
+  pod: "qg"
+  name: "cpx-api"
+  tier: 2
+  version: "0.1"
+  multiArch: true
+  frameworks:
+    - name: "jdk"
+      version: "21"
+      vendor: "open"
+
+sos:
+  type: "core_tech_capability"
+  name: "quality_governance_platform"
+
+envVar:
+  secret:
+    - "CPX_DATABASE_URL"
+    - "CPX_TEST_ENDPOINTS"
+
+infra:
+  compute:
+    type: "Container"
+    cpu: 1
+    memory: "2Gi"
+    networkProxySideCar: false
+    appPort: 8082
+    appProtocol: "http"
+    healthCheck: true
+    healthProtocol: "http"
+    healthPort: 8082
+    healthURL: "/clinical-patient-experience/v1/health"
+    startupTime: "120s"
+    gracePeriod: "60s"
+    requestTimeout: "30s"
+    logging:
+      backend: "sumologic"
+    scaling:
+      min: 1
+      max: 2
+      metric:
+        type: "cpu"
+        target: 70
+
+pipeline:
+  stages:
+    - name: "test"
+      env: "ci"
+      actions:
+        - type: "test"
+          name: "unit"
+          params:
+            command: "mvn -f services/cpx-api/pom.xml test"
+        - type: "codeCoverage"
+          name: "unit"
+          params:
+            coverageExclusions: "**/config/**,**/domain/**,**/repo/**,**/*Application*"
+            testInclusions: "**/src/test/java/**"
+            coverageReportPaths: "services/cpx-api/target/site/jacoco/jacoco.xml"
+        - type: "build"
+          name: "Build"
+          params:
+            command: "mvn -f services/cpx-api/pom.xml package -DskipTests"
+            uploadPackage:
+              - pkg: "docker"
+                clusterName: "cpx-api-executor"
+                file: "services/cpx-api/Dockerfile"
+
+ciSetup:
+  baseContainer:
+    name: "ubuntu-dind"
+    resources:
+      cpu: "4"
+      memory: "8Gi"
