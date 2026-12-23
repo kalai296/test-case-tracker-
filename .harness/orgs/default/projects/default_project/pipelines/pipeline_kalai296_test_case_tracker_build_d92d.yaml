@@ -1,0 +1,42 @@
+pipeline:
+  id: pipeline_kalai296_test_case_tracker_build_d92d
+  name: pipeline_kalai296_test_case_tracker_build_d92d
+  stages:
+    - name: Build and Test
+      id: build_and_test
+      runtime: cloud
+      platform:
+        os: linux
+        arch: amd64
+      clone:
+        enabled: true
+      cache:
+        enabled: true
+      steps:
+        - name: Setup Java 21
+          id: setup_java
+          run:
+            shell: bash
+            script: |-
+              sudo apt-get update -qq
+              sudo apt-get install -y -qq openjdk-21-jdk maven
+              export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+              export PATH="$JAVA_HOME/bin:$PATH"
+              java -version
+              mvn -version
+        - name: Test Services
+          id: test_services
+          run:
+            shell: bash
+            script: |-
+              export CI=true
+              export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+              export PATH="$JAVA_HOME/bin:$PATH"
+              mvn -pl services/tracker-api,services/cpx-api test -B
+            report:
+              type: junit
+              paths:
+                - services/tracker-api/target/surefire-reports/*.xml
+                - services/cpx-api/target/surefire-reports/*.xml
+  tags:
+    onboarding: "true"
