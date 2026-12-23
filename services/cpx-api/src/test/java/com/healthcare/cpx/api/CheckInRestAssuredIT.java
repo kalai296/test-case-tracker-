@@ -1,5 +1,6 @@
 package com.healthcare.cpx.api;
 
+import com.healthcare.cpx.CpxApiApplication;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -25,7 +26,7 @@ import static org.hamcrest.Matchers.is;
 /**
  * Rest Assured mirror of {@code playwright/tests/api/cpx/check-in.spec.ts} — spec CPX-2026-001.
  */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(classes = CpxApiApplication.class, webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Tag("CPX")
 @Tag("P0")
 class CheckInRestAssuredIT {
